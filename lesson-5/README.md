@@ -1,11 +1,10 @@
-
-# Lesson 5 — Infrastructure as Code with Terraform
+# Lesson 5 - Infrastructure as Code with Terraform
 
 ## Project Overview
 
 This project provisions AWS infrastructure using Terraform and reusable modules.
 
-**AWS Region:** `eu-central-1` (Europe — Frankfurt)
+**AWS Region:** `eu-central-1` (Europe - Frankfurt)
 
 ### Infrastructure Components
 
@@ -33,7 +32,6 @@ lesson-5/
 ├── versions.tf
 ├── outputs.tf
 ├── README.md
-├── .terraform.lock.hcl
 ├── bootstrap/
 │   ├── main.tf
 │   ├── variables.tf
@@ -48,13 +46,15 @@ lesson-5/
 
 ## Prerequisites
 
-- Terraform >= 1.6.0
+- Terraform >= 1.10.0
 - AWS CLI
 - An AWS account
-- AWS credentials configured locally
+- AWS credentials configured locally using a secure authentication method
 - IAM permissions required to create the infrastructure
 
 ## Deployment Instructions
+
+All commands below are executed in PowerShell from the `lesson-5` directory unless specified otherwise.
 
 ### 1. Configure AWS credentials
 
@@ -64,14 +64,13 @@ Do not commit credentials, access keys, or secret keys to Git.
 
 ### 2. Create the Terraform backend resources
 
-The backend resources must be created before configuring the remote backend.
+The backend resources must be created before configuring the remote backend. The bootstrap configuration initially uses local Terraform state.
 
 ```powershell
-cd bootstrap
-terraform init -backend=false
-terraform validate
-terraform plan
-terraform apply
+terraform -chdir=bootstrap init -backend=false
+terraform -chdir=bootstrap validate
+terraform -chdir=bootstrap plan
+terraform -chdir=bootstrap apply
 ```
 
 Save the output values:
@@ -79,11 +78,9 @@ Save the output values:
 - DynamoDB table name
 - AWS region
 
-The bootstrap configuration initially uses local Terraform state.
-
 ### 3. Configure the remote backend
 
-Update `backend.tf` in the project root with the S3 bucket name returned by the bootstrap configuration.
+Update `backend.tf` with the S3 bucket name returned by the bootstrap configuration.
 
 Example:
 
@@ -95,6 +92,7 @@ terraform {
     region         = "eu-central-1"
     encrypt        = true
     dynamodb_table = "terraform-iac-locks"
+    use_lockfile   = true
   }
 }
 ```
@@ -103,14 +101,11 @@ Replace the bucket name with the actual output from Bootstrap.
 
 ### 4. Initialize the remote backend
 
-Return to the project root:
-
 ```powershell
-cd ..
 terraform init -migrate-state
 ```
 
-Confirm migration when Terraform asks.
+Confirm state migration when Terraform asks.
 
 ### 5. Validate and deploy infrastructure
 
@@ -177,6 +172,7 @@ Creates:
 - S3 state storage uses server-side encryption.
 - S3 versioning is enabled.
 - DynamoDB provides state locking.
+- S3 native state locking is enabled using `use_lockfile`.
 - AWS credentials must never be committed to the repository.
 
 ## Cost Considerations
@@ -189,17 +185,31 @@ Review AWS pricing and remove resources when they are no longer required.
 
 ## Cleanup
 
-Destroy application infrastructure first:
+Destroy application infrastructure first while the remote backend is still configured:
 
 ```powershell
 terraform destroy
 ```
 
-Before destroying the backend resources, migrate the root Terraform state back to local storage or otherwise safely preserve it.
+To remove the backend resources safely:
 
-The S3 backend bucket has a `prevent_destroy` protection. Remove that protection deliberately only when you are ready to delete the backend and have secured the state file.
+1. Remove or comment out the S3 backend configuration in `backend.tf`.
+2. Migrate the Terraform state back to local storage:
 
-Then, from the `bootstrap` directory, destroy the backend resources if they are no longer needed.
+```powershell
+terraform init -migrate-state
+```
+
+3. In `modules/s3-backend/main.tf`, remove the `prevent_destroy = true` lifecycle protection from the S3 bucket resource.
+4. From the `lesson-5` directory, destroy the bootstrap resources:
+
+```powershell
+terraform -chdir=bootstrap destroy
+```
+
+The S3 bucket must be empty before deletion. Because versioning is enabled, stored object versions and delete markers must also be removed.
+
+Keep a backup of the Terraform state before deleting the backend resources.
 
 ## Author
 

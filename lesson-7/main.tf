@@ -1,0 +1,21 @@
+module "vpc" {
+  source = "./modules/vpc"
+
+  project_name            = "lesson-7"
+  vpc_cidr                = "10.0.0.0/16"
+  availability_zone_count = 3
+}
+
+module "ecr" {
+  source = "./modules/ecr"
+
+  repository_name = "lesson-7-django"
+}
+
+module "eks" {
+  source = "./modules/eks"
+
+  cluster_name       = "lesson-7-eks"
+  cluster_version    = "1.33"
+  private_subnet_ids = module.vpc.private_subnet_ids
+}

@@ -22,3 +22,21 @@ override.tf.json
 # CLI configuration
 .terraformrc
 terraform.rc
+
+# Python virtual environment
+venv/
+**/venv/
+
+# Environment variables and secrets
+.env
+**/.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Generated static files
+staticfiles/
+
+# OS files
+.DS_Store

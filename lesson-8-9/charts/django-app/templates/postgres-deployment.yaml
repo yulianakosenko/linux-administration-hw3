@@ -1,4 +1,4 @@
-﻿apiVersion: apps/v1
+apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ include "django-app.fullname" . }}-postgres
@@ -35,4 +35,5 @@ spec:
               subPath: pgdata
       volumes:
         - name: postgres-data
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: {{ include "django-app.fullname" . }}-postgres

@@ -1,7 +1,7 @@
-﻿replicaCount: 2
+replicaCount: 2
 
 image:
-  repository: 339262218427.dkr.ecr.eu-central-1.amazonaws.com/lesson-7-django
+  repository: 339262218427.dkr.ecr.eu-central-1.amazonaws.com/lesson-8-9-django
   tag: v3
   pullPolicy: Always
 

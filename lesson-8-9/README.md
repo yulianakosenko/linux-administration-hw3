@@ -12,6 +12,20 @@ Workflow:
 5. Jenkins pushes the change to the main branch.
 6. Argo CD detects the change and automatically synchronizes the application.
 
+```mermaid
+flowchart LR
+    A["Developer pushes code"] --> B["GitHub source repository"]
+    B --> C["Jenkins pipeline"]
+    C --> D["Kaniko builds Docker image"]
+    D --> E["Amazon ECR"]
+    C --> F["Update image tag in GitOps repository"]
+    F --> G["Argo CD detects Git change"]
+    E --> H["Kubernetes pulls image"]
+    G --> I["Helm chart synchronization"]
+    I --> H
+    H --> J["Django application on EKS"]
+```
+
 ## Project structure
 
 - main.tf, backend.tf, provider.tf, versions.tf, outputs.tf — Terraform configuration.
@@ -46,10 +60,14 @@ The S3 bucket and DynamoDB table configured as the Terraform backend already exi
 
 From the lesson-8-9 directory:
 
-1. Run terraform init.
-2. Run terraform validate.
-3. Review terraform plan.
-4. Run terraform apply only after reviewing the planned AWS resources and costs.
+```powershell
+terraform init
+terraform validate
+terraform plan
+# Run apply only after reviewing the plan and approving the AWS costs.
+terraform apply
+```
+
 
 After EKS deployment, configure kubectl:
 
@@ -59,7 +77,18 @@ Verify the cluster:
 
 kubectl get nodes
 
-Deploy the Kubernetes add-ons from the cluster-addons directory. Initialize Terraform, validate the configuration, review the plan and apply only after approval. Supply the Jenkins IAM role ARN from the root Terraform output.
+Deploy the Kubernetes add-ons from the cluster-addons directory. Run these commands from the lesson-8-9 directory:
+
+```powershell
+cd .\cluster-addons
+terraform init
+terraform validate
+$roleArn = (terraform -chdir=.. output -raw jenkins_kaniko_role_arn)
+terraform plan "-var=jenkins_kaniko_role_arn=$roleArn"
+terraform apply "-var=jenkins_kaniko_role_arn=$roleArn"
+```
+
+Review the plan and estimated AWS costs before approving terraform apply.
 
 ## Jenkins configuration
 
@@ -67,18 +96,33 @@ Deploy the Kubernetes add-ons from the cluster-addons directory. Initialize Terr
 2. Create a Pipeline job.
 3. Configure the source repository and branch lesson-8-9.
 4. Set the Script Path to lesson-8-9/Jenkinsfile.
-5. Add an SSH private-key credential with ID jenkins-gitops-ssh.
+5. Add an SSH private-key credential with ID jenkins-gitops-ssh. This key must have write access to the GitOps repository.
 6. Run the pipeline.
 
-The private key must not be committed to Git.
+The Jenkins SSH key is used to push image tag updates. Do not commit the private key to Git.
 
 ## Argo CD configuration
 
-Configure access to the private GitOps repository using the Argo CD deploy key.
+Configure access to the private GitOps repository using a separate Argo CD deploy key with read access. The private key must be available at $HOME\.ssh\argocd-gitops.
+
+The Argo CD key is different from the Jenkins key. Do not commit either private key to Git.
 
 Run the repository configuration script:
 
 .\argocd\configure-repository.ps1
+
+
+### Django Kubernetes Secret
+
+Before the first Argo CD sync, create the application namespace and its Secret. Do not commit real credentials to Git.
+
+The initial image tag in the GitOps values.yaml is v3. Ensure that this image already exists in ECR, or run the Jenkins pipeline first so it publishes an image and updates the GitOps tag.
+
+```powershell
+kubectl create namespace django-app
+kubectl create secret generic django-app-secret --namespace django-app --from-literal=DJANGO_SECRET_KEY='<GENERATE_A_SECRET_KEY>' --from-literal=DB_PASSWORD='<STRONG_DATABASE_PASSWORD>'
+```
+
 
 Apply the Application manifest:
 
@@ -87,7 +131,9 @@ kubectl apply -f .\argocd\application.yaml
 Check the application:
 
 kubectl get applications -n argocd
+kubectl get application django-app -n argocd -o jsonpath='{.status.sync.status}{" / "}{.status.health.status}'
 kubectl get pods -n django-app
+kubectl rollout status deployment/django-app-django-app -n django-app
 
 ## CI/CD verification
 
@@ -108,12 +154,3 @@ Review Terraform destroy plans before removing resources.
 Remove application and add-on resources before the underlying infrastructure.
 
 Do not destroy the shared Terraform backend bucket or DynamoDB lock table. They are used by other Terraform state files.
-
-### Django Kubernetes Secret
-
-Before the first Argo CD sync, create the application namespace and its Secret. Do not commit real credentials to Git.
-
-```powershell
-kubectl create namespace django-app
-kubectl create secret generic django-app-secret --namespace django-app --from-literal=DJANGO_SECRET_KEY='<GENERATE_A_SECRET_KEY>' --from-literal=DB_PASSWORD='<STRONG_DATABASE_PASSWORD>'
-```

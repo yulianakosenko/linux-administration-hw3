@@ -65,6 +65,7 @@ spec:
                         usernameVariable: 'SSH_USER'
                     )]) {
                         sh '''
+                            apk add --no-cache openssh-client
                             mkdir -p ~/.ssh
                             cp "$SSH_KEY" ~/.ssh/id_ed25519
                             chmod 600 ~/.ssh/id_ed25519
@@ -78,7 +79,7 @@ spec:
                             git config user.name "Jenkins"
                             git config user.email "jenkins@localhost"
                             git add charts/django-app/values.yaml
-                            git commit -m "Update Django image to ${GIT_COMMIT}"
+                            git diff --cached --quiet || git commit -m "Update Django image to ${GIT_COMMIT}"
                             git push origin main
                         '''
                     }

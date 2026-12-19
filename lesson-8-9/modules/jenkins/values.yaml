@@ -1,4 +1,4 @@
-﻿agent:
+agent:
   namespace: "${namespace}"
 controller:
   JCasC:
@@ -15,3 +15,6 @@ controller:
   persistence:
     enabled: true
     size: "${storage_size}"
+    storageClass: gp3
+persistence:
+  storageClass: gp3

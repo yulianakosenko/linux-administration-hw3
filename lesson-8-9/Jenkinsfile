@@ -12,7 +12,7 @@ spec:
   serviceAccountName: jenkins-kaniko
   containers:
     - name: kaniko
-      image: gcr.io/kaniko-project/executor:debug
+      image: martizih/kaniko:v1.28.6-debug
       command:
         - /busybox/cat
       tty: true
@@ -25,7 +25,7 @@ spec:
           subPath: config.json
           readOnly: true
     - name: git
-      image: alpine/git:latest
+      image: alpine/git:v2.56.1
       command:
         - cat
       tty: true

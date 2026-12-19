@@ -1,0 +1,14 @@
+{{- if .Values.repository.createSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.repository.secretName }}
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+type: Opaque
+stringData:
+  type: git
+  url: {{ .Values.repoURL | quote }}
+  sshPrivateKey: {{ required "repository.sshPrivateKey must be supplied when createSecret is true" .Values.repository.sshPrivateKey | quote }}
+{{- end }}

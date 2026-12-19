@@ -1,0 +1,46 @@
+module "jenkins" {
+  source = "../modules/jenkins"
+
+  namespace    = "jenkins"
+  storage_size = "8Gi"
+}
+
+module "argo_cd" {
+  source = "../modules/argo_cd"
+
+  namespace = "argocd"
+}
+
+resource "kubernetes_service_account" "jenkins_kaniko" {
+  metadata {
+    name      = "jenkins-kaniko"
+    namespace = "jenkins"
+
+    annotations = {
+      "eks.amazonaws.com/role-arn" = var.jenkins_kaniko_role_arn
+    }
+  }
+
+  depends_on = [
+    module.jenkins
+  ]
+}
+
+resource "kubernetes_config_map" "kaniko_ecr_config" {
+  metadata {
+    name      = "kaniko-ecr-config"
+    namespace = "jenkins"
+  }
+
+  data = {
+    "config.json" = jsonencode({
+      credHelpers = {
+        "339262218427.dkr.ecr.eu-central-1.amazonaws.com" = "ecr-login"
+      }
+    })
+  }
+
+  depends_on = [
+    module.jenkins
+  ]
+}

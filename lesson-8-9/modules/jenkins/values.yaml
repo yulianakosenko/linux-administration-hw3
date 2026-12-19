@@ -1,0 +1,31 @@
+agent:
+  namespace: "${namespace}"
+controller:
+  JCasC:
+    defaultConfig: true
+    configScripts:
+      kubernetes-cloud: |
+        jenkins:
+          clouds:
+            - kubernetes:
+                name: kubernetes
+                serverUrl: https://kubernetes.default.svc
+                namespace: "${namespace}"
+                jenkinsUrl: "http://jenkins.${namespace}.svc.cluster.local:8080"
+                connectTimeout: 5
+                readTimeout: 15
+                containerCapStr: "10"
+                retentionTimeout: 5
+                waitForPodSec: 600
+  serviceType: ClusterIP
+  installPlugins:
+    - kubernetes
+    - workflow-aggregator
+    - git
+    - ssh-credentials
+    - ssh-agent
+    - configuration-as-code
+    - credentials-binding
+  persistence:
+    enabled: true
+    size: "${storage_size}"

@@ -1,9 +1,49 @@
 agent:
   namespace: "${namespace}"
+
 controller:
+  serviceType: ClusterIP
+
+  containerEnvFrom:
+    - secretRef:
+        name: jenkins-gitops-ssh
+
   JCasC:
     defaultConfig: true
-  serviceType: ClusterIP
+    configScripts:
+      gitops-credentials: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - basicSSHUserPrivateKey:
+                      scope: GLOBAL
+                      id: "jenkins-gitops-ssh"
+                      username: "git"
+                      privateKeySource:
+                        directEntry:
+                          privateKey: "$${GITOPS_SSH_PRIVATE_KEY}"
+
+      django-pipeline-job: |
+        jobs:
+          - script: |
+              pipelineJob('django-ci') {
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('https://github.com/yulianakosenko/linux-administration-hw3.git')
+                        }
+                        branch('*/lesson-8-9')
+                      }
+                    }
+                    scriptPath('lesson-8-9/Jenkinsfile')
+                    lightweight(true)
+                  }
+                }
+              }
+
   installPlugins:
     - kubernetes
     - workflow-aggregator
@@ -12,9 +52,9 @@ controller:
     - ssh-agent
     - configuration-as-code
     - credentials-binding
-  persistence:
-    enabled: true
-    size: "${storage_size}"
-    storageClass: gp3
+    - job-dsl
+
 persistence:
+  enabled: true
+  size: "${storage_size}"
   storageClass: gp3

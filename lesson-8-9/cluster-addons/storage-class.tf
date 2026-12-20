@@ -5,7 +5,7 @@ resource "kubernetes_storage_class_v1" "gp3" {
 
   storage_provisioner    = "ebs.csi.aws.com"
   reclaim_policy         = "Delete"
-  volume_binding_mode   = "WaitForFirstConsumer"
+  volume_binding_mode    = "WaitForFirstConsumer"
   allow_volume_expansion = true
 
   parameters = {

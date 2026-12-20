@@ -54,3 +54,16 @@ resource "helm_release" "metrics_server" {
   wait             = true
   timeout          = 300
 }
+resource "helm_release" "app_of_apps" {
+  name      = "app-of-apps"
+  chart     = "${path.module}/../modules/argo_cd/charts/app-of-apps"
+  namespace = "argocd"
+
+  create_namespace = false
+  wait             = true
+  timeout          = 300
+
+  depends_on = [
+    module.argo_cd
+  ]
+}

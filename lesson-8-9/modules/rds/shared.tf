@@ -34,12 +34,15 @@ resource "aws_security_group" "this" {
   description = "Database access for ${var.name}"
   vpc_id      = var.vpc_id
 
-  ingress {
-    description = "Database traffic"
-    from_port   = local.db_port
-    to_port     = local.db_port
-    protocol    = "tcp"
-    cidr_blocks = var.allowed_cidr_blocks
+  dynamic "ingress" {
+    for_each = length(var.allowed_cidr_blocks) > 0 ? [1] : []
+    content {
+      description = "Database traffic"
+      from_port   = local.db_port
+      to_port     = local.db_port
+      protocol    = "tcp"
+      cidr_blocks = var.allowed_cidr_blocks
+    }
   }
   egress {
     description = "Outbound traffic"

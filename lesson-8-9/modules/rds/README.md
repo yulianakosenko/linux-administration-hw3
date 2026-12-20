@@ -1,94 +1,240 @@
 # Terraform RDS module
 
-Creates either one standard Amazon RDS instance or an Aurora cluster with one writer instance. Both modes create a DB subnet group and security group. Standard RDS gets a DB parameter group; Aurora gets a cluster parameter group and an instance DB parameter group.
+A reusable Terraform module that creates either:
+
+- one standard Amazon RDS DB instance when `use_aurora = false`; or
+- an Amazon Aurora DB cluster with one writer instance when `use_aurora = true`.
+
+The module creates the networking and parameter-group resources required by the selected database type.
 
 ## Requirements
 
-- Terraform >= 1.5
-- AWS provider >= 5.0
-- Existing VPC and at least two private subnet IDs in different Availability Zones
-- AWS credentials configured outside the module
+- Terraform >= 1.5.0
+- AWS provider `~> 5.0`
+- Existing VPC
+- Private subnet IDs in at least two Availability Zones
+- AWS credentials configured for the account and Region
+- Engine version and instance class supported in the selected AWS Region
 
-## Usage: standard PostgreSQL
+The module does not create a VPC or subnets. Pass IDs of existing network resources.
+
+## Usage examples
+
+### Standard PostgreSQL RDS
 
 ```hcl
 module "rds" {
   source = "./modules/rds"
-  name = "app-postgres"
-  use_aurora = false
-  engine = "postgres"
+
+  name           = "app-postgres"
+  use_aurora     = false
+  engine         = "postgres"
   engine_version = "16.3"
   instance_class = "db.t3.micro"
-  multi_az = false
-  database_name = "appdb"
+  multi_az       = false
+
+  database_name   = "appdb"
   master_username = "dbadmin"
   master_password = var.db_password
-  vpc_id = var.vpc_id
-  subnet_ids = var.private_subnet_ids
+
+  vpc_id              = var.vpc_id
+  subnet_ids          = var.private_subnet_ids
   allowed_cidr_blocks = ["10.0.0.0/16"]
 }
 ```
 
-## Usage: Aurora PostgreSQL
+### Aurora PostgreSQL
 
 ```hcl
 module "rds" {
   source = "./modules/rds"
-  name = "app-aurora"
-  use_aurora = true
-  engine = "aurora-postgresql"
+
+  name           = "app-aurora"
+  use_aurora     = true
+  engine         = "aurora-postgresql"
   engine_version = "16.1"
   instance_class = "db.t3.medium"
-  database_name = "appdb"
+
+  database_name   = "appdb"
   master_username = "dbadmin"
   master_password = var.db_password
-  vpc_id = var.vpc_id
-  subnet_ids = var.private_subnet_ids
+
+  vpc_id              = var.vpc_id
+  subnet_ids          = var.private_subnet_ids
   allowed_cidr_blocks = ["10.0.0.0/16"]
 }
 ```
 
-## Variables
+### Standard MySQL RDS
+
+```hcl
+module "rds" {
+  source = "./modules/rds"
+
+  name           = "app-mysql"
+  use_aurora     = false
+  engine         = "mysql"
+  engine_version = var.mysql_engine_version
+  instance_class = "db.t3.micro"
+  multi_az       = false
+
+  database_name   = "appdb"
+  master_username = "dbadmin"
+  master_password = var.db_password
+
+  vpc_id              = var.vpc_id
+  subnet_ids          = var.private_subnet_ids
+  allowed_cidr_blocks = ["10.0.0.0/16"]
+}
+```
+
+### Aurora MySQL
+
+```hcl
+module "rds" {
+  source = "./modules/rds"
+
+  name           = "app-aurora-mysql"
+  use_aurora     = true
+  engine         = "aurora-mysql"
+  engine_version = var.aurora_mysql_engine_version
+  instance_class = "db.t3.medium"
+
+  database_name   = "appdb"
+  master_username = "dbadmin"
+  master_password = var.db_password
+
+  vpc_id              = var.vpc_id
+  subnet_ids          = var.private_subnet_ids
+  allowed_cidr_blocks = ["10.0.0.0/16"]
+}
+```
+
+For MySQL, specify an engine version supported by the selected AWS Region and instance class.
+
+## Passing the database password safely
+
+Declare the password variable in the root module:
+
+```hcl
+variable "db_password" {
+  description = "Master password for the database."
+  type        = string
+  sensitive   = true
+}
+```
+
+In PowerShell:
+
+```powershell
+$env:TF_VAR_db_password = "your-strong-password"
+terraform init
+terraform validate
+terraform plan
+```
+
+Terraform automatically maps `TF_VAR_db_password` to the `db_password` input variable.
+
+Do not commit passwords, secret `.tfvars` files, or credentials to Git. For shared or production environments, use a secrets manager or CI/CD secret store.
+
+The calling root module must also declare and provide `vpc_id` and `private_subnet_ids`.
+
+## Input variables
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `name` | string | required | Resource name prefix. |
-| `use_aurora` | bool | false | Select Aurora or standard RDS. |
-| `engine` | string | postgres | `postgres`, `mysql`, `aurora-postgresql`, `aurora-mysql`. |
-| `engine_version` | string | 16.3 | Engine version supported in the AWS region. |
-| `instance_class` | string | db.t3.micro | DB instance class / Aurora writer class. |
-| `multi_az` | bool | false | Multi-AZ for standard RDS; ignored for Aurora. |
-| `database_name` | string | appdb | Initial database name. |
-| `master_username` | string | dbadmin | Master username. |
-| `master_password` | string | required | Sensitive password; use TF_VAR or secret manager. |
-| `port` | number | null | Optional port; defaults to 5432 PostgreSQL / 3306 MySQL. |
-| `subnet_ids` | list(string) | required | Private subnet IDs in multiple AZs. |
-| `vpc_id` | string | required | VPC for DB security group. |
-| `allowed_cidr_blocks` | list(string) | [] | CIDRs permitted to connect to DB port. |
-| `allocated_storage` | number | 20 | Standard RDS allocated storage (GiB). |
-| `max_allocated_storage` | number | 100 | Standard RDS autoscaling limit; 0 disables. |
-| `storage_type` | string | gp3 | Standard RDS storage type. |
-| `backup_retention_period` | number | 7 | Automated backup retention days. |
-| `skip_final_snapshot` | bool | false | Skip final snapshot on deletion. |
-| `deletion_protection` | bool | true | Enable deletion protection. |
-| `publicly_accessible` | bool | false | Public network accessibility. |
-| `db_parameter_group_family` | string | null | Override derived DB parameter family. |
-| `cluster_parameter_group_family` | string | null | Override derived Aurora parameter family. |
-| `tags` | map(string) | {} | Resource tags. |
+| `name` | `string` | Required | Prefix used to name database and related resources. |
+| `use_aurora` | `bool` | `false` | Selects Aurora when true or standard RDS when false. |
+| `engine` | `string` | `"postgres"` | Database engine: `postgres`, `mysql`, `aurora-postgresql`, or `aurora-mysql`. |
+| `engine_version` | `string` | `"16.3"` | Database engine version supported in the selected Region. Default is PostgreSQL-oriented. |
+| `instance_class` | `string` | `"db.t3.micro"` | DB instance class or Aurora writer class. |
+| `multi_az` | `bool` | `false` | Enables Multi-AZ for standard RDS. Not used for Aurora. |
+| `database_name` | `string` | `"appdb"` | Initial database name. |
+| `master_username` | `string` | `"dbadmin"` | Master database username. |
+| `master_password` | `string` | Required | Sensitive master password. |
+| `port` | `number` | `null` | Optional port; defaults to 5432 for PostgreSQL and 3306 for MySQL. |
+| `subnet_ids` | `list(string)` | Required | Subnet IDs for the DB subnet group. |
+| `vpc_id` | `string` | Required | VPC ID for the database security group. |
+| `allowed_cidr_blocks` | `list(string)` | `[]` | CIDRs allowed to connect to the database port. |
+| `allocated_storage` | `number` | `20` | Initial standard RDS storage in GiB. |
+| `max_allocated_storage` | `number` | `100` | Standard RDS autoscaling limit in GiB; 0 disables autoscaling. |
+| `storage_type` | `string` | `"gp3"` | Storage type for standard RDS. |
+| `backup_retention_period` | `number` | `7` | Automated backup retention in days. |
+| `skip_final_snapshot` | `bool` | `false` | Whether to skip the final snapshot when deleting standard RDS. |
+| `deletion_protection` | `bool` | `true` | Enables database deletion protection. |
+| `publicly_accessible` | `bool` | `false` | Controls public network accessibility. |
+| `db_parameter_group_family` | `string` | `null` | Optional standard/instance parameter group family override. |
+| `cluster_parameter_group_family` | `string` | `null` | Optional Aurora cluster parameter group family override. |
+| `tags` | `map(string)` | `{}` | Resource tags. |
 
-## Switching engine and database type
+## Switching database type and engine
 
-- Standard PostgreSQL: `use_aurora = false`, `engine = "postgres"`.
-- Standard MySQL: `use_aurora = false`, `engine = "mysql"` and a compatible MySQL version.
-- Aurora PostgreSQL: `use_aurora = true`, `engine = "aurora-postgresql"` (or `postgres`).
-- Aurora MySQL: `use_aurora = true`, `engine = "aurora-mysql"` (or `mysql`).
+| Database type | `use_aurora` | `engine` |
+|---|---:|---|
+| Standard PostgreSQL | `false` | `"postgres"` |
+| Standard MySQL | `false` | `"mysql"` |
+| Aurora PostgreSQL | `true` | `"aurora-postgresql"` |
+| Aurora MySQL | `true` | `"aurora-mysql"` |
 
-Change `instance_class` for compute sizing. `multi_az` is only used by standard RDS. Aurora creates one writer; add more `aws_rds_cluster_instance` resources if readers are needed.
+To change the database engine:
 
-Parameter group family names are derived from engine and version. If AWS expects another family, set the corresponding family variable explicitly. Confirm engine versions, parameter names, instance classes and family compatibility for the selected AWS region before applying.
+1. Set `use_aurora` to select standard RDS or Aurora.
+2. Set `engine` to PostgreSQL or MySQL.
+3. Set `engine_version` to a version supported by AWS in your Region.
+4. Review the parameter group family if using a custom override.
 
-## Security and cost
+To resize the database, change `instance_class` to a supported instance class.
 
-Never commit passwords or secret tfvars. Keep the DB in private subnets, set `publicly_accessible = false`, and restrict ingress to application networks. For production, retain deletion protection and final snapshots. Switching `use_aurora` changes resource types and can destroy/recreate the database: back up data first.
+The `multi_az` input applies to standard RDS only. Aurora creates one writer instance in this module. Additional reader instances are not created automatically.
 
-Run `terraform init`, `terraform fmt -recursive`, `terraform validate`, and `terraform plan` in an example directory. `plan` does not create resources. RDS and Aurora are billable while running; apply only when intended and destroy test resources afterwards.
+**Important:** Changing `use_aurora` changes Terraform resource types and may destroy and recreate database resources. This is not a data migration mechanism. Back up and migrate the database separately before changing database type.
+
+## Outputs
+
+| Output | Description |
+|---|---|
+| `endpoint` | Standard RDS endpoint or Aurora cluster/writer endpoint. |
+| `reader_endpoint` | Aurora reader endpoint; `null` for standard RDS. |
+| `port` | Database listener port. |
+| `database_name` | Initial database name. |
+| `security_group_id` | ID of the database security group. |
+| `subnet_group_name` | Name of the DB subnet group. |
+| `db_instance_id` | Standard RDS instance identifier; `null` for Aurora. |
+| `aurora_cluster_id` | Aurora cluster identifier; `null` for standard RDS. |
+
+Example:
+
+```hcl
+output "database_endpoint" {
+  description = "Database endpoint."
+  value       = module.rds.endpoint
+}
+
+output "database_port" {
+  description = "Database port."
+  value       = module.rds.port
+}
+```
+
+## Security and cost considerations
+
+- Use private subnets and keep `publicly_accessible = false` unless public access is explicitly required.
+- Restrict `allowed_cidr_blocks` to trusted application networks. Avoid `0.0.0.0/0`.
+- Never commit passwords or credentials.
+- Keep deletion protection enabled for production databases.
+- RDS and Aurora are billable AWS services. Check instance, storage, backup, and data-transfer costs before deployment.
+- Confirm engine versions, parameter group families, parameter names, and instance classes for the selected AWS Region.
+
+## Validation workflow
+
+Run these commands from the Terraform example/root configuration directory:
+
+```powershell
+terraform init
+terraform fmt -recursive
+terraform validate
+terraform plan
+```
+
+Review the plan before deployment. `terraform plan` previews proposed changes and does not create AWS resources. Run `terraform apply` only when you intentionally want to provision the database and have reviewed the expected costs and changes.
+```

@@ -1,0 +1,26 @@
+﻿agent:
+  namespace: "${namespace}"
+  useDefaultServiceAccount: true
+  serviceAccount: jenkins-kaniko
+
+serviceAccountAgent:
+  create: false
+  name: jenkins-kaniko
+
+controller:
+  JCasC:
+    defaultConfig: true
+  serviceType: ClusterIP
+  installPlugins:
+    - kubernetes
+    - workflow-aggregator
+    - git
+    - ssh-credentials
+    - ssh-agent
+    - configuration-as-code
+    - credentials-binding
+
+persistence:
+  enabled: true
+  size: "${storage_size}"
+  storageClass: gp3

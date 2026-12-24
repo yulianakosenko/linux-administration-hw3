@@ -40,3 +40,6 @@ staticfiles/
 
 # OS files
 .DS_Store
+
+# Terraform plan files
+*.tfplan

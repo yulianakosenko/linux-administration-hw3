@@ -1,0 +1,41 @@
+replicaCount: 2
+
+image:
+  repository: 339262218427.dkr.ecr.eu-central-1.amazonaws.com/lesson-8-9-django
+  tag: v3
+  pullPolicy: IfNotPresent
+
+containerPort: 8000
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8000
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+env:
+  DJANGO_DEBUG: "False"
+  DJANGO_ALLOWED_HOSTS: "*"
+  DB_NAME: django_db
+  DB_USER: django_app
+  DB_HOST: CHANGE_ME_RDS_ENDPOINT
+  DB_PORT: "5432"
+  DB_SSLMODE: require
+
+secret:
+  name: django-app-secret
+  djangoSecretKeyKey: DJANGO_SECRET_KEY
+  databasePasswordKey: DB_PASSWORD

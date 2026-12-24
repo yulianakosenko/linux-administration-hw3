@@ -47,3 +47,28 @@ output "jenkins_kaniko_role_arn" {
   description = "IAM role ARN for Jenkins Kaniko ECR push"
   value       = aws_iam_role.jenkins_kaniko.arn
 }
+
+output "db_endpoint" {
+  description = "RDS database endpoint."
+  value       = module.rds.endpoint
+}
+
+output "db_port" {
+  description = "RDS database port."
+  value       = module.rds.port
+}
+
+output "db_security_group_id" {
+  description = "RDS security group ID."
+  value       = module.rds.security_group_id
+}
+
+output "db_instance_id" {
+  description = "RDS instance ID; null when using Aurora."
+  value       = module.rds.db_instance_id
+}
+
+output "aurora_cluster_id" {
+  description = "Aurora cluster ID; null when using standard RDS."
+  value       = module.rds.aurora_cluster_id
+}

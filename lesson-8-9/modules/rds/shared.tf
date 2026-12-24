@@ -1,3 +1,6 @@
+data "aws_vpc" "this" {
+  id = var.vpc_id
+}
 locals {
   aurora_engine = (
     var.engine == "postgres" || var.engine == "aurora-postgresql" ? "aurora-postgresql" :
@@ -18,8 +21,9 @@ locals {
     var.cluster_parameter_group_family,
     local.aurora_engine == "aurora-postgresql" ? "aurora-postgresql${local.major_version}" : "aurora-mysql${local.mysql_family_version}"
   )
-  db_port     = var.port != null ? var.port : (local.standard_engine == "postgres" ? 5432 : 3306)
-  common_tags = merge(var.tags, { ManagedBy = "Terraform", Module = "rds" })
+  db_port       = var.port != null ? var.port : (local.standard_engine == "postgres" ? 5432 : 3306)
+  common_tags   = merge(var.tags, { ManagedBy = "Terraform", Module = "rds" })
+  allowed_cidrs = length(var.allowed_cidr_blocks) > 0 ? var.allowed_cidr_blocks : [data.aws_vpc.this.cidr_block]
 }
 
 resource "aws_db_subnet_group" "this" {
@@ -34,16 +38,19 @@ resource "aws_security_group" "this" {
   description = "Database access for ${var.name}"
   vpc_id      = var.vpc_id
 
+
   dynamic "ingress" {
-    for_each = length(var.allowed_cidr_blocks) > 0 ? [1] : []
+    for_each = length(local.allowed_cidrs) > 0 ? [1] : []
     content {
       description = "Database traffic"
       from_port   = local.db_port
       to_port     = local.db_port
       protocol    = "tcp"
-      cidr_blocks = var.allowed_cidr_blocks
+      cidr_blocks = local.allowed_cidrs
     }
   }
+
+
   egress {
     description = "Outbound traffic"
     from_port   = 0
